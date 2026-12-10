@@ -88,9 +88,9 @@
 <script>
 (() => {
   'use strict';
-  // v86_64 publishes its browser bundle as v86_all.js (not libv86.js).
+  // Use the official v86_64 browser bundle; it exposes the V86 class and add_listener API.
   // More than 3072 MiB of guest RAM requires its WebAssembly memory64 build.
-  const ENGINE = 'https://portlandhodl.github.io/v86_64/build/v86_all.js';
+  const ENGINE = 'https://portlandhodl.github.io/v86_64/build/libv86.js';
   const WASM32 = 'https://portlandhodl.github.io/v86_64/build/v86.wasm';
   const WASM64 = 'https://portlandhodl.github.io/v86_64/build/v86-mem64.wasm';
   const BIOS = 'https://portlandhodl.github.io/v86_64/bios/seabios.bin';
