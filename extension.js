@@ -9,7 +9,7 @@
   'use strict';
 
   // Set this to the hosted vm.html URL before loading the extension in Gandi.
-  const VM_PAGE_URL = 'https://YOUR-USERNAME.github.io/GandiVM/vm.html';
+  const VM_PAGE_URL = 'https://cubehub-studio.github.io/GandiVM/vm.html';
 
   class GandiVMExtension {
     getInfo() {
@@ -50,8 +50,11 @@
             if (typeof console !== 'undefined') console.error('[GandiVM] Could not open VM page:', error);
           });
         }
+      } else if (typeof window !== 'undefined' && typeof window.open === 'function') {
+        // Fallback for Gandi builds that do not provide Scratch.openWindow.
+        window.open(VM_PAGE_URL, '_blank', 'noopener');
       } else if (typeof alert === 'function') {
-        alert('This Gandi IDE build does not expose Scratch.openWindow. Update Gandi IDE or open the hosted vm.html page manually.');
+        alert('This browser blocked opening a new window. Allow pop-ups for Gandi IDE, then try again.');
       }
     }
 
