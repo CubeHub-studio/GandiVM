@@ -35,7 +35,7 @@
     .field { display:grid; gap:7px; margin-bottom:14px; }
     label { color:#b7c3e9;font-size:12px;font-weight:650; }
     input[type=file] { display:none; }
-    input[type=number] { width:100%;background:#0a1124;color:#f1f4ff;border:1px solid #35466f;border-radius:8px;padding:9px; }
+    input[type=number],input[type=text] { width:100%;background:#0a1124;color:#f1f4ff;border:1px solid #35466f;border-radius:8px;padding:9px; }
     .hint { color:#8f9dc6;font-size:11px;line-height:1.5; }
     #iso-name { color:#dbe3ff;font-size:12px;overflow-wrap:anywhere; }
     #log { min-height:95px;max-height:180px;overflow:auto;background:#080d19;border:1px solid #263456;border-radius:8px;padding:9px;color:#9fb0dd;font:11px/1.5 ui-monospace,monospace;white-space:pre-wrap; }
@@ -95,8 +95,8 @@
   // v86_all.js is the full manager UI bundle, not the embeddable V86 API.
   const RELEASE = 'https://github.com/portlandhodl/v86_64/releases/download/latest/';
   const ENGINE = RELEASE + 'libv86.js';
-  const WASM32 = RELEASE + 'v86.wasm';
-  const WASM64 = RELEASE + 'v86-mem64.wasm';
+  const WASM32 = 'https://portlandhodl.github.io/v86_64/build/v86.wasm';
+  const WASM64 = 'https://portlandhodl.github.io/v86_64/build/v86-mem64.wasm';
   const BIOS = 'https://portlandhodl.github.io/v86_64/bios/seabios.bin';
   const VGA_BIOS = 'https://portlandhodl.github.io/v86_64/bios/vgabios.bin';
 
