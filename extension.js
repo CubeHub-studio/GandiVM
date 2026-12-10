@@ -2,13 +2,12 @@
  * GandiVM — Gandi IDE custom extension
  * Opens the companion VM page in a separate browser tab/window.
  *
- * IMPORTANT: After hosting this folder, replace VM_PAGE_URL below with the
- * public URL to vm.html (for example, a GitHub Pages URL).
+ * The companion VM page is hosted on GitHub Pages.
  */
 (function (Scratch) {
   'use strict';
 
-  // Set this to the hosted vm.html URL before loading the extension in Gandi.
+  // Hosted companion page.
   const VM_PAGE_URL = 'https://cubehub-studio.github.io/GandiVM/vm.html';
 
   class GandiVMExtension {
@@ -35,7 +34,7 @@
     }
 
     openVM() {
-      if (VM_PAGE_URL.includes('YOUR-USERNAME')) {
+      if (!VM_PAGE_URL.startsWith('https://')) {
         if (typeof alert === 'function') {
           alert('GandiVM is not hosted yet. Follow the README: set VM_PAGE_URL in extension.js and host the GandiVM folder.');
         }
