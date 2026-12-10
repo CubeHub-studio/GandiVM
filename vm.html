@@ -74,9 +74,9 @@
       <section class="panel">
         <div class="panel-head"><strong>Virtual hardware</strong></div>
         <div class="side-body">
-          <div class="field"><label for="memory">RAM (MiB)</label><input id="memory" type="number" min="512" max="3072" step="256" value="1536"></div>
-          <div class="field"><label for="video-memory">Video RAM (MiB)</label><input id="video-memory" type="number" min="8" max="32" step="8" value="16"></div>
-          <div class="hint">This emulator currently exposes one emulated CPU and up to 4 GiB guest physical memory. Keep RAM modest so the browser has room for the emulator and ISO.</div>
+          <div class="field"><label for="memory">RAM (MiB)</label><input id="memory" type="number" min="512" max="4096" step="256" value="3072"></div>
+          <div class="field"><label for="video-memory">Video RAM (MiB)</label><input id="video-memory" type="number" min="8" max="32" step="8" value="32"></div>
+          <div class="hint">One emulated CPU; up to 4096 MiB RAM. Above 3072 MiB requires browser support for WebAssembly memory64 and multi-memory. 32 MiB video RAM is sufficient for typical installer resolutions.</div>
         </div>
       </section>
       <section class="panel">
@@ -88,9 +88,11 @@
 <script>
 (() => {
   'use strict';
-  // v86_64 is used because Debian 13 amd64 requires a 64-bit x86 CPU emulator.
-  const ENGINE = 'https://portlandhodl.github.io/v86_64/build/libv86.js';
-  const WASM = 'https://portlandhodl.github.io/v86_64/build/v86.wasm';
+  // v86_64 publishes its browser bundle as v86_all.js (not libv86.js).
+  // More than 3072 MiB of guest RAM requires its WebAssembly memory64 build.
+  const ENGINE = 'https://portlandhodl.github.io/v86_64/build/v86_all.js';
+  const WASM32 = 'https://portlandhodl.github.io/v86_64/build/v86.wasm';
+  const WASM64 = 'https://portlandhodl.github.io/v86_64/build/v86-mem64.wasm';
   const BIOS = 'https://portlandhodl.github.io/v86_64/bios/seabios.bin';
   const VGA_BIOS = 'https://portlandhodl.github.io/v86_64/bios/vgabios.bin';
 
@@ -113,6 +115,14 @@
     $('fullscreen').disabled = !running;
   };
 
+  function supportsWasmMem64() {
+    // Feature test for a module with one 32-bit and one 64-bit memory.
+    return WebAssembly.validate(new Uint8Array([
+      0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00,
+      0x05, 0x05, 0x02, 0x00, 0x00, 0x04, 0x00
+    ]));
+  }
+
   function loadEngine() {
     if (engineReady) return Promise.resolve();
     return new Promise((resolve, reject) => {
@@ -120,7 +130,7 @@
       const script = document.createElement('script');
       script.src = ENGINE;
       script.onload = () => { engineReady = !!window.V86; engineReady ? resolve() : reject(new Error('Emulator script loaded, but V86 was not defined.')); };
-      script.onerror = () => reject(new Error('Could not load the v86_64 engine. Check your internet connection or the engine host.'));
+      script.onerror = () => reject(new Error('Could not load v86_64 browser bundle from ' + ENGINE + '. Check the host, network, or browser content blockers.'));
       document.head.appendChild(script);
     });
   }
@@ -134,8 +144,16 @@
 
   $('boot').addEventListener('click', async () => {
     if (!isoFile || emulator) return;
-    const ram = Math.max(512, Math.min(3072, Number($('memory').value) || 1536));
-    const vram = Math.max(8, Math.min(32, Number($('video-memory').value) || 16));
+    const ram = Math.max(512, Math.min(4096, Number($('memory').value) || 3072));
+    const vram = Math.max(8, Math.min(32, Number($('video-memory').value) || 32));
+    const useMem64 = ram > 3072;
+    if (useMem64 && !supportsWasmMem64()) {
+      const message = 'This browser does not support WebAssembly memory64 + multi-memory. Set RAM to 3072 MiB or less.';
+      log('ERROR: ' + message);
+      setStatus('Unsupported RAM setting');
+      setMachineState('Error');
+      return;
+    }
     $('boot').disabled = true;
     setStatus('Loading emulator…'); setMachineState('Starting');
     log('Loading x86-64 emulator runtime.');
@@ -147,13 +165,15 @@
       log(`ISO loaded (${(isoBuffer.byteLength / 1024 / 1024).toFixed(1)} MiB). Creating virtual PC.`);
       $('screen_container').innerHTML = '';
       emulator = new window.V86({
-        wasm_path: WASM,
+        wasm_path: useMem64 ? WASM64 : WASM32,
         memory_size: ram * 1024 * 1024,
         vga_memory_size: vram * 1024 * 1024,
         screen_container: $('screen_container'),
         bios: { url: BIOS },
         vga_bios: { url: VGA_BIOS },
         cdrom: { buffer: isoBuffer },
+        // Avoid probing two empty floppy drives during Debian boot.
+        fdc: { fda: { drive_type: 0 }, fdb: { drive_type: 0 } },
         acpi: true,
         autostart: true
       });
@@ -188,8 +208,8 @@
     $('boot').disabled = !isoFile; log('Virtual PC powered off.');
   });
   $('fullscreen').addEventListener('click', () => {
-    const target = $('screen-wrap');
-    if (target.requestFullscreen) target.requestFullscreen().catch((e) => log(`Fullscreen: ${e.message}`));
+    if (emulator && typeof emulator.screen_go_fullscreen === 'function') emulator.screen_go_fullscreen();
+    else if ($('screen-wrap').requestFullscreen) $('screen-wrap').requestFullscreen().catch((e) => log(`Fullscreen: ${e.message}`));
   });
   $('clear-log').addEventListener('click', () => $('log').textContent = 'Log cleared.');
   window.addEventListener('beforeunload', () => { if (emulator) { try { emulator.stop(); } catch (_) {} } });
