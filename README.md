@@ -16,18 +16,19 @@ The page loads the emulator JavaScript, WebAssembly binary and BIOS files from t
 ## Setup
 
 1. Host the entire `GandiVM` folder on a static HTTPS host. GitHub Pages is free for public repositories.
-2. In `extension.js`, change `VM_PAGE_URL` to the full HTTPS URL of your hosted `vm.html`, for example:
-   `https://YOUR-USERNAME.github.io/GandiVM/vm.html`
+2. In `extension.js`, `VM_PAGE_URL` is already set to the project's GitHub Pages URL:
+   `https://cubehub-studio.github.io/GandiVM/vm.html`
 3. Load `extension.js` in Gandi IDE using **Extensions → Custom** and the hosted raw extension URL.
 4. Click **Open Debian 13 VM** in the GandiVM extension category.
 5. In the separate VM tab/window, choose a Debian 13 **amd64** ISO and click **Boot ISO**.
 
 ## Important limitations
 
-- This first build is an ISO boot frontend. It does not yet provide a persistent virtual hard disk, so it is not yet a complete Debian installation workflow. A Debian installer may start, but a persistent install target needs to be added separately.
+- This build boots from an ISO but does not yet provide a writable virtual hard disk. The Debian installer may start, but a persistent installation cannot be completed until virtual disk support is added.
 - The emulator is software emulation and will be substantially slower than native virtualization.
-- The current v86_64 project documents a maximum of 4 GiB guest physical memory, one emulated CPU, and no 3D acceleration. The UI defaults to 1.5 GiB RAM to leave room for the browser.
-- The emulator runtime and BIOS are loaded from a third-party host, so an internet connection is required when starting the VM. The ISO is read locally by the page.
+- The current v86_64 project documents a maximum of 4 GiB guest physical memory, one emulated CPU, and no 3D acceleration. The UI defaults to 3 GiB RAM; reduce it if the browser becomes unstable.
+- The embeddable emulator JavaScript and WebAssembly files are loaded from the v86_64 GitHub release, and BIOS files are loaded from the v86_64 Pages host, so an internet connection is required when starting the VM. The ISO is read locally by the page.
+- Guest networking uses the v86_64 project's configured Wisp relay by default. Clear the Network relay URL field to disable it; relay availability is not guaranteed.
 - Large ISO files consume browser memory. Use a modest Debian amd64 ISO and close other heavy tabs if the browser runs out of memory.
 - The Gandi IDE build must expose `Scratch.openWindow` for the extension's button to open the companion page. If it does not, open the hosted `vm.html` directly.
 
