@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GandiVM — Debian 13 x86-64</title>
+  <style>
+    :root { color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: #0b1020; color: #e8ecff; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 15% 0%, #1d2b55 0, #0b1020 48%); }
+    header { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:18px 22px; border-bottom:1px solid #29365e; background:#101831cc; position:sticky; top:0; z-index:2; backdrop-filter:blur(12px); }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .logo { width:38px;height:38px;border-radius:11px;background:linear-gradient(145deg,#7891ff,#3448a4);display:grid;place-items:center;font-weight:900;color:white; }
+    h1 { font-size:18px; margin:0; letter-spacing:.2px; }
+    .sub { color:#9eacd7; font-size:12px; margin-top:3px; }
+    main { width:min(1200px, calc(100% - 32px)); margin:24px auto; display:grid; grid-template-columns: minmax(0,1fr) 270px; gap:18px; }
+    .panel { background:#111a31;border:1px solid #29365e;border-radius:15px;overflow:hidden;box-shadow:0 18px 60px #0005; }
+    .panel-head { padding:14px 16px; border-bottom:1px solid #29365e; display:flex;align-items:center;justify-content:space-between;gap:10px; }
+    .panel-head strong { font-size:14px; }
+    .status { font-size:12px;color:#aebbe2; }
+    #screen-wrap { min-height:460px; background:#05070d; display:grid; place-items:center; padding:12px; }
+    #screen_container { width:100%; min-height:430px; display:grid; place-items:center; overflow:auto; }
+    #screen_container > * { max-width:100%; }
+    #screen_container canvas { image-rendering:auto; max-width:100%; height:auto; }
+    .placeholder { color:#8290bd;text-align:center;max-width:480px;padding:30px;line-height:1.6; }
+    .placeholder .big { font-size:42px;margin-bottom:12px; }
+    .controls { display:flex; flex-wrap:wrap; gap:8px; padding:13px 15px; border-top:1px solid #29365e; }
+    button,.file-label { border:1px solid #43568d;background:#26396e;color:#f1f4ff;border-radius:9px;padding:9px 12px;font:600 12px inherit;cursor:pointer; }
+    button:hover,.file-label:hover { background:#344b8b; }
+    button:disabled { opacity:.45;cursor:not-allowed; }
+    .primary { background:#526fe0;border-color:#7188ef; }
+    .danger { background:#612c43;border-color:#87435e; }
+    aside { display:flex; flex-direction:column; gap:14px; }
+    .side-body { padding:15px; }
+    .field { display:grid; gap:7px; margin-bottom:14px; }
+    label { color:#b7c3e9;font-size:12px;font-weight:650; }
+    input[type=file] { display:none; }
+    input[type=number] { width:100%;background:#0a1124;color:#f1f4ff;border:1px solid #35466f;border-radius:8px;padding:9px; }
+    .hint { color:#8f9dc6;font-size:11px;line-height:1.5; }
+    #iso-name { color:#dbe3ff;font-size:12px;overflow-wrap:anywhere; }
+    #log { min-height:95px;max-height:180px;overflow:auto;background:#080d19;border:1px solid #263456;border-radius:8px;padding:9px;color:#9fb0dd;font:11px/1.5 ui-monospace,monospace;white-space:pre-wrap; }
+    .notice { margin:0 0 16px; padding:11px 13px; border:1px solid #665b36; background:#302a18;color:#f0dca5;border-radius:10px;font-size:12px;line-height:1.5; }
+    @media(max-width:850px){main{grid-template-columns:1fr}#screen-wrap{min-height:320px}#screen_container{min-height:290px}header{position:static}}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><div class="logo">G</div><div><h1>GandiVM</h1><div class="sub">Debian 13 · x86-64 PC emulation</div></div></div>
+    <div class="status" id="status">Waiting for ISO</div>
+  </header>
+  <main>
+    <section class="panel">
+      <div class="panel-head"><strong>Virtual display</strong><span class="status" id="machine-state">Powered off</span></div>
+      <div id="screen-wrap">
+        <div id="screen_container"><div class="placeholder"><div class="big">▣</div><strong>GandiVM is ready</strong><br>Choose a Debian 13 amd64 ISO on the right, then select Boot ISO.</div></div>
+      </div>
+      <div class="controls">
+        <button class="primary" id="boot" disabled>Boot ISO</button>
+        <button id="pause" disabled>Pause</button>
+        <button id="resume" disabled>Resume</button>
+        <button id="reset" disabled>Reset</button>
+        <button class="danger" id="poweroff" disabled>Power off</button>
+        <button id="fullscreen" disabled>Fullscreen</button>
+      </div>
+    </section>
+    <aside>
+      <section class="panel">
+        <div class="panel-head"><strong>Boot media</strong></div>
+        <div class="side-body">
+          <div class="field"><label for="iso">Debian installer / live ISO</label><label class="file-label" for="iso">Choose ISO file…</label><input id="iso" type="file" accept=".iso,application/x-iso9660-image,application/octet-stream"><div id="iso-name">No ISO selected</div></div>
+          <div class="hint">Use an official Debian 13 amd64 ISO. The ISO is read locally by this page and is not uploaded to a server.</div>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><strong>Virtual hardware</strong></div>
+        <div class="side-body">
+          <div class="field"><label for="memory">RAM (MiB)</label><input id="memory" type="number" min="512" max="3072" step="256" value="1536"></div>
+          <div class="field"><label for="video-memory">Video RAM (MiB)</label><input id="video-memory" type="number" min="8" max="32" step="8" value="16"></div>
+          <div class="hint">This emulator currently exposes one emulated CPU and up to 4 GiB guest physical memory. Keep RAM modest so the browser has room for the emulator and ISO.</div>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><strong>Emulator log</strong><button id="clear-log">Clear</button></div>
+        <div class="side-body"><div id="log">GandiVM initialized. Waiting for ISO.</div></div>
+      </section>
+    </aside>
+  </main>
+<script>
+(() => {
+  'use strict';
+  // v86_64 is used because Debian 13 amd64 requires a 64-bit x86 CPU emulator.
+  const ENGINE = 'https://portlandhodl.github.io/v86_64/build/libv86.js';
+  const WASM = 'https://portlandhodl.github.io/v86_64/build/v86.wasm';
+  const BIOS = 'https://portlandhodl.github.io/v86_64/bios/seabios.bin';
+  const VGA_BIOS = 'https://portlandhodl.github.io/v86_64/bios/vgabios.bin';
+
+  const $ = (id) => document.getElementById(id);
+  let isoFile = null;
+  let emulator = null;
+  let engineReady = false;
+  const setStatus = (text) => $('status').textContent = text;
+  const setMachineState = (text) => $('machine-state').textContent = text;
+  const log = (text) => {
+    const line = `[${new Date().toLocaleTimeString()}] ${text}`;
+    $('log').textContent = ($('log').textContent + '\n' + line).slice(-9000);
+    $('log').scrollTop = $('log').scrollHeight;
+  };
+  const buttons = (running) => {
+    $('pause').disabled = !running;
+    $('resume').disabled = !running;
+    $('reset').disabled = !running;
+    $('poweroff').disabled = !running;
+    $('fullscreen').disabled = !running;
+  };
+
+  function loadEngine() {
+    if (engineReady) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      if (window.V86) { engineReady = true; resolve(); return; }
+      const script = document.createElement('script');
+      script.src = ENGINE;
+      script.onload = () => { engineReady = !!window.V86; engineReady ? resolve() : reject(new Error('Emulator script loaded, but V86 was not defined.')); };
+      script.onerror = () => reject(new Error('Could not load the v86_64 engine. Check your internet connection or the engine host.'));
+      document.head.appendChild(script);
+    });
+  }
+
+  $('iso').addEventListener('change', (event) => {
+    isoFile = event.target.files && event.target.files[0] || null;
+    $('iso-name').textContent = isoFile ? `${isoFile.name} (${(isoFile.size / 1024 / 1024).toFixed(1)} MiB)` : 'No ISO selected';
+    $('boot').disabled = !isoFile || !!emulator;
+    if (isoFile) { setStatus('ISO selected'); log(`Selected ${isoFile.name}`); }
+  });
+
+  $('boot').addEventListener('click', async () => {
+    if (!isoFile || emulator) return;
+    const ram = Math.max(512, Math.min(3072, Number($('memory').value) || 1536));
+    const vram = Math.max(8, Math.min(32, Number($('video-memory').value) || 16));
+    $('boot').disabled = true;
+    setStatus('Loading emulator…'); setMachineState('Starting');
+    log('Loading x86-64 emulator runtime.');
+    try {
+      await loadEngine();
+      setStatus('Reading ISO…');
+      log(`Reading ${isoFile.name} into browser memory.`);
+      const isoBuffer = await isoFile.arrayBuffer();
+      log(`ISO loaded (${(isoBuffer.byteLength / 1024 / 1024).toFixed(1)} MiB). Creating virtual PC.`);
+      $('screen_container').innerHTML = '';
+      emulator = new window.V86({
+        wasm_path: WASM,
+        memory_size: ram * 1024 * 1024,
+        vga_memory_size: vram * 1024 * 1024,
+        screen_container: $('screen_container'),
+        bios: { url: BIOS },
+        vga_bios: { url: VGA_BIOS },
+        cdrom: { buffer: isoBuffer },
+        acpi: true,
+        autostart: true
+      });
+      emulator.add_listener('emulator-ready', () => {
+        setStatus('Emulator ready'); setMachineState('Running'); buttons(true); log('Virtual PC is ready. Debian boot is in progress.');
+      });
+      emulator.add_listener('emulator-started', () => {
+        setStatus('Running'); setMachineState('Running'); buttons(true); log('Emulation started.');
+      });
+      emulator.add_listener('download-progress', (data) => {
+        if (data && data.total) setStatus(`Loading engine ${Math.round(data.loaded / data.total * 100)}%`);
+      });
+      emulator.add_listener('emulator-stopped', () => {
+        setStatus('Paused / stopped'); setMachineState('Stopped');
+      });
+    } catch (error) {
+      console.error(error);
+      log(`ERROR: ${error && error.message ? error.message : error}`);
+      setStatus('Boot failed'); setMachineState('Error');
+      $('boot').disabled = !isoFile;
+      if (emulator) { try { emulator.stop(); } catch (_) {} emulator = null; }
+    }
+  });
+
+  $('pause').addEventListener('click', () => { if (emulator) { emulator.stop(); setStatus('Paused'); setMachineState('Paused'); log('Paused.'); } });
+  $('resume').addEventListener('click', () => { if (emulator) { emulator.run(); setStatus('Running'); setMachineState('Running'); log('Resumed.'); } });
+  $('reset').addEventListener('click', () => { if (emulator) { emulator.restart(); setStatus('Restarting'); setMachineState('Restarting'); log('Reset requested.'); } });
+  $('poweroff').addEventListener('click', () => {
+    if (emulator) { try { emulator.stop(); } catch (_) {} emulator = null; }
+    buttons(false); setStatus('Powered off'); setMachineState('Powered off');
+    $('screen_container').innerHTML = '<div class="placeholder"><div class="big">▣</div><strong>Virtual PC powered off</strong><br>Select Boot ISO to start again.</div>';
+    $('boot').disabled = !isoFile; log('Virtual PC powered off.');
+  });
+  $('fullscreen').addEventListener('click', () => {
+    const target = $('screen-wrap');
+    if (target.requestFullscreen) target.requestFullscreen().catch((e) => log(`Fullscreen: ${e.message}`));
+  });
+  $('clear-log').addEventListener('click', () => $('log').textContent = 'Log cleared.');
+  window.addEventListener('beforeunload', () => { if (emulator) { try { emulator.stop(); } catch (_) {} } });
+})();
+</script>
+</body>
+</html>
