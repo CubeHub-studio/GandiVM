@@ -69,6 +69,7 @@
         <div class="side-body">
           <div class="field"><label for="iso">Debian installer / live ISO</label><label class="file-label" for="iso">Choose ISO file…</label><input id="iso" type="file" accept=".iso,application/x-iso9660-image,application/octet-stream"><div id="iso-name">No ISO selected</div></div>
           <div class="hint">Use an official Debian 13 amd64 ISO. The ISO is read locally by this page and is not uploaded to a server.</div>
+          <div class="notice" style="margin-top:12px">This build boots from an ISO only. It does not yet include a writable virtual hard disk, so the Debian installer cannot complete a persistent installation.</div>
         </div>
       </section>
       <section class="panel">
@@ -77,6 +78,8 @@
           <div class="field"><label for="memory">RAM (MiB)</label><input id="memory" type="number" min="512" max="4096" step="256" value="3072"></div>
           <div class="field"><label for="video-memory">Video RAM (MiB)</label><input id="video-memory" type="number" min="8" max="32" step="8" value="32"></div>
           <div class="hint">One emulated CPU; up to 4096 MiB RAM. Above 3072 MiB requires browser support for WebAssembly memory64 and multi-memory. 32 MiB video RAM is sufficient for typical installer resolutions.</div>
+          <div class="field"><label for="network-relay">Network relay URL (optional)</label><input id="network-relay" type="text" value="wisps://wisp.mercurywork.shop/v86/" autocomplete="off" spellcheck="false"></div>
+          <div class="hint">Uses the v86_64 project's configured Wisp relay by default. Clear this field to disable guest networking. Network traffic is handled by the third-party relay.</div>
         </div>
       </section>
       <section class="panel">
@@ -88,11 +91,12 @@
 <script>
 (() => {
   'use strict';
-  // Use the browser bundle published by v86_64's GitHub Pages build (build/v86_all.js).
-  // More than 3072 MiB of guest RAM requires its WebAssembly memory64 build.
-  const ENGINE = 'https://portlandhodl.github.io/v86_64/build/v86_all.js';
-  const WASM32 = 'https://portlandhodl.github.io/v86_64/build/v86.wasm';
-  const WASM64 = 'https://portlandhodl.github.io/v86_64/build/v86-mem64.wasm';
+  // Use the embeddable V86 library and matching WASM assets from the v86_64 release.
+  // v86_all.js is the full manager UI bundle, not the embeddable V86 API.
+  const RELEASE = 'https://github.com/portlandhodl/v86_64/releases/download/latest/';
+  const ENGINE = RELEASE + 'libv86.js';
+  const WASM32 = RELEASE + 'v86.wasm';
+  const WASM64 = RELEASE + 'v86-mem64.wasm';
   const BIOS = 'https://portlandhodl.github.io/v86_64/bios/seabios.bin';
   const VGA_BIOS = 'https://portlandhodl.github.io/v86_64/bios/vgabios.bin';
 
@@ -175,13 +179,16 @@
         // Avoid probing two empty floppy drives during Debian boot.
         fdc: { fda: { drive_type: 0 }, fdb: { drive_type: 0 } },
         acpi: true,
-        autostart: true
+        net_device: $('network-relay').value.trim() ? { type: 'ne2k', relay_url: $('network-relay').value.trim() } : { type: 'ne2k' },
+        autostart: false
       });
       if (!emulator || typeof emulator.add_listener !== 'function') {
         throw new Error('The loaded v86_64 bundle did not create a compatible V86 emulator (add_listener API missing).');
       }
       emulator.add_listener('emulator-ready', () => {
-        setStatus('Emulator ready'); setMachineState('Running'); buttons(true); log('Virtual PC is ready. Debian boot is in progress.');
+        setStatus('Starting guest…'); setMachineState('Starting');
+        log('Emulator initialized. Starting the virtual PC.');
+        emulator.run();
       });
       emulator.add_listener('emulator-started', () => {
         setStatus('Running'); setMachineState('Running'); buttons(true); log('Emulation started.');
@@ -197,14 +204,14 @@
       log(`ERROR: ${error && error.message ? error.message : error}`);
       setStatus('Boot failed'); setMachineState('Error');
       $('boot').disabled = !isoFile;
-      if (emulator) { try { emulator.stop(); } catch (_) {} emulator = null; }
+      if (emulator) { try { await emulator.destroy(); } catch (_) { try { emulator.stop(); } catch (_) {} } emulator = null; }
     }
   });
 
   $('pause').addEventListener('click', () => { if (emulator) { emulator.stop(); setStatus('Paused'); setMachineState('Paused'); log('Paused.'); } });
   $('resume').addEventListener('click', () => { if (emulator) { emulator.run(); setStatus('Running'); setMachineState('Running'); log('Resumed.'); } });
   $('reset').addEventListener('click', () => { if (emulator) { emulator.restart(); setStatus('Restarting'); setMachineState('Restarting'); log('Reset requested.'); } });
-  $('poweroff').addEventListener('click', () => {
+  $('poweroff').addEventListener('click', async () => {
     if (emulator) { try { emulator.stop(); } catch (_) {} emulator = null; }
     buttons(false); setStatus('Powered off'); setMachineState('Powered off');
     $('screen_container').innerHTML = '<div class="placeholder"><div class="big">▣</div><strong>Virtual PC powered off</strong><br>Select Boot ISO to start again.</div>';
