@@ -88,9 +88,9 @@
 <script>
 (() => {
   'use strict';
-  // Use the official v86_64 browser bundle; it exposes the V86 class and add_listener API.
+  // Use the browser bundle published by v86_64's GitHub Pages build (build/v86_all.js).
   // More than 3072 MiB of guest RAM requires its WebAssembly memory64 build.
-  const ENGINE = 'https://portlandhodl.github.io/v86_64/build/libv86.js';
+  const ENGINE = 'https://portlandhodl.github.io/v86_64/build/v86_all.js';
   const WASM32 = 'https://portlandhodl.github.io/v86_64/build/v86.wasm';
   const WASM64 = 'https://portlandhodl.github.io/v86_64/build/v86-mem64.wasm';
   const BIOS = 'https://portlandhodl.github.io/v86_64/bios/seabios.bin';
@@ -177,6 +177,9 @@
         acpi: true,
         autostart: true
       });
+      if (!emulator || typeof emulator.add_listener !== 'function') {
+        throw new Error('The loaded v86_64 bundle did not create a compatible V86 emulator (add_listener API missing).');
+      }
       emulator.add_listener('emulator-ready', () => {
         setStatus('Emulator ready'); setMachineState('Running'); buttons(true); log('Virtual PC is ready. Debian boot is in progress.');
       });
